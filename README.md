@@ -1,98 +1,69 @@
-# 🛰️ Broadcom Recovery Kit v38.2
+🛰️ Broadcom Recovery Kit v38.2
 
-A specialized hardware management and recovery suite for Broadcom Wi-Fi chipsets on Linux (Fedora/X11/GNOME). This tool provides a deterministic way to handle firmware handshake failures, PCIe power management issues, and radio locks.
+A deterministic, multi-layer recovery system for Broadcom Wi-Fi chipsets on Linux (Fedora/X11/GNOME).
 
-## 🚀 Features
+This project is designed around a single recovery engine with optional layers for automation, UI, and system integration.
 
-- **Compact Applet UI**: A native-feeling 320px dropdown menu for quick hardware toggles.
-- **Autonomous Recovery**: Background monitoring that detects Wi-Fi drops and triggers a self-heal sequence.
-- **Performance Mode**: Granular control over PCIe ASPM (Active State Power Management) to prevent "sleep-to-death" hardware locks.
-- **Verbatim Telemetry**: Real-time streaming of kernel events and handshake logs.
-- **Offline Bundle**: One-click preparation of firmware and driver packages for air-gapped recovery.
+🧠 System Architecture
+LEVEL 1 — CORE ENGINE
+    fix-wifi.sh
 
-## 🛠️ Prerequisites
+LEVEL 2 — AUTOMATION (OPTIONAL)
+    systemd timer (autonomous recovery)
 
-This tool interacts with system-level networking components. Ensure your Linux host has the following installed:
+LEVEL 3 — INTERFACES (OPTIONAL)
+    • Web dashboard (Node.js)
+    • Tray applet (Python)
 
-- **Node.js** (v18+) & **npm**
-- **NetworkManager** (`nmcli`)
-- **Wireless Tools** (`iw`, `rfkill`)
-- **Sudo Access**: The recovery scripts require root privileges to reload kernel modules and toggle radio states.
+LEVEL 4 — SYSTEM INTEGRATION (OPTIONAL)
+    • NOPASSWD sudo
+    • system-wide binary installation
+    • desktop entry
 
-## 📦 Installation
+👉 You do not need to install all layers.
+👉 Choose the level that matches your use case.
 
-> [!CAUTION]
-> **CRITICAL STEP: Sudo Configuration**
-> The recovery scripts require root privileges. By default, `sudo` will prompt for a password in the terminal where you ran `npm run dev`.
->
-> To allow the web dashboard to trigger the recovery script **silently** from the browser, you MUST allow the `owner` user to run the script as root without a password.
->
-> 1. Run `sudo visudo`
-> 2. Add this line at the very end of the file:
->    ```text
->    owner ALL=(ALL) NOPASSWD: /usr/local/bin/fix-wifi
->    ```
-> 3. Save and exit.
+🚀 Quick Start (Minimal Mode)
 
-1. **Clone the repository**:
-   ```bash
-   git clone <your-repo-url>
-   cd broadcom-recovery-kit
-   ```
+Run the recovery engine directly:
 
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
+chmod +x fix-wifi.sh
+./fix-wifi.sh
 
-3. **Set script permissions**:
-   ```bash
-   chmod +x fix-wifi.sh prepare-bundle.sh
-   ```
+👉 This is the core functionality of the entire system.
 
-4. **Install System-Wide (REQUIRED for UI Fixes)**:
-   To make the recovery script available to the web app and ensure it survives updates:
-   ```bash
-   sudo cp fix-wifi.sh /usr/local/bin/fix-wifi
-   sudo chmod +x /usr/local/bin/fix-wifi
-   sudo restorecon -v /usr/local/bin/fix-wifi
-   ```
+⚙️ Installation Modes
+🟢 Mode A — Minimal (CLI Only)
 
-## 🏃 Running the Application
+Use the script locally without system integration:
 
-### 1. Start the Control Center
-```bash
-npm run dev
-```
-The dashboard will be available at `http://localhost:3000`.
+git clone <your-repo-url>
+cd broadcom-recovery-kit
+chmod +x fix-wifi.sh
+./fix-wifi.sh
+🔵 Mode B — System-Wide + Automation
 
-### 2. Start the System Tray Applet (X11)
-Requires Python 3 and `pystray`:
-```bash
-# Install python dependencies
-pip install pystray pillow requests
+Install the recovery engine for system use:
 
-# Run the tray bridge
-python3 tray_applet.py &
-```
+sudo cp fix-wifi.sh /usr/local/bin/fix-wifi
+sudo chmod +x /usr/local/bin/fix-wifi
+🤖 Autonomous Recovery (Optional)
 
-### 3. Setup Autonomous Watchdog (Systemd)
-To ensure the system fixes itself even if the dashboard isn't open:
-```bash
-# Create the service
+Enable background self-healing using systemd.
+
+Create service:
 sudo tee /etc/systemd/system/fix-wifi.service << 'EOF'
 [Unit]
-Description=Broadcom Wi-Fi Recovery Task
+Description=Wi-Fi Recovery Engine
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/fix-wifi --force
 EOF
-
-# Create the timer (runs every 5 minutes)
+Create timer:
 sudo tee /etc/systemd/system/fix-wifi.timer << 'EOF'
 [Unit]
-Description=Run Wi-Fi Recovery every 5 minutes
+Description=Periodic Wi-Fi Recovery
 
 [Timer]
 OnBootSec=1min
@@ -101,29 +72,60 @@ OnUnitActiveSec=5min
 [Install]
 WantedBy=timers.target
 EOF
-
+Enable:
 sudo systemctl daemon-reload
 sudo systemctl enable --now fix-wifi.timer
-```
 
-### 4. Install Desktop Entry (Optional)
-To make the Control Center launchable from your application menu (GNOME/XFCE/KDE):
-```bash
-sudo cp broadcom-control.desktop /usr/share/applications/
-update-desktop-database ~/.local/share/applications
-```
-Now you can search for "Broadcom Control Center" in your app menu.
+👉 This mode turns the system into a self-healing network node.
 
-- `server.ts`: Express backend that bridges the UI to the Linux system bus.
-- `src/App.tsx`: React frontend featuring the "Compact Applet" and "Full Dashboard" views.
-- `fix-wifi.sh`: The core recovery engine (handles `modprobe`, `nmcli`, and `rfkill`).
-- `prepare-bundle.sh`: Logic for creating the offline firmware recovery package.
-- `verbatim_handshake.log`: The unified telemetry stream for hardware events.
+🖥️ Control Interfaces (Optional)
+Web Dashboard (Node.js)
+npm install
+npm run dev
 
-## ⚠️ Important Notes
+Access at:
 
-- **Cloud vs. Local**: When running in the AI Studio preview, hardware commands are simulated or timed out. For full functionality, run this on a physical Linux host with a Broadcom card.
-- **X11 Support**: The Python tray applet is designed for X11 environments. For Wayland, you may need a compatibility layer like `libappindicator`.
+http://localhost:3000
+Tray Applet (X11)
+pip install pystray pillow requests
+python3 tray_applet.py &
+🔐 Optional: Silent Execution Mode
 
----
-*Developed for high-reliability hardware management.*
+Only enable this if you understand the security implications.
+
+sudo visudo
+
+Add:
+
+owner ALL=(ALL) NOPASSWD: /usr/local/bin/fix-wifi
+
+👉 Enables UI-triggered recovery without password prompts.
+
+📦 Offline Recovery Bundle
+
+Generate firmware + driver bundle for air-gapped systems:
+
+./prepare-bundle.sh
+📁 Project Structure
+fix-wifi.sh          → Core recovery engine (deterministic logic)
+prepare-bundle.sh    → Offline firmware bundling
+server.ts            → Backend bridge (UI → system)
+src/App.tsx          → Web UI
+tray_applet.py       → System tray bridge
+⚠️ Important Notes
+This system operates at kernel + hardware level
+Avoid mixing manual nmcli overrides with automated control modes
+Do not kill network services manually when using this system
+Choose one control layer per environment (manual, systemd, or UI)
+🧩 Design Principles
+Deterministic execution (no hidden state)
+No hardcoded interface assumptions
+NetworkManager remains in control
+Modular layers, optional activation
+Failover via orchestration, not destruction
+🏁 Summary
+Mode	Purpose
+Minimal	Run fix-wifi.sh manually
+System	Install globally
+Automated	systemd self-healing
+Full Stack	UI + tray + automation
